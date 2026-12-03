@@ -1,0 +1,481 @@
+/* ==========================================================================
+   Ministério Caminho da Graça — VERSÃO DE DEMONSTRAÇÃO 3
+   Camada cinematográfica v3 (cinema3.css)
+   --------------------------------------------------------------------------
+   Evolução da v2 com foco em QUALIDADE ARTÍSTICA, não em mais efeitos:
+   - o véu do hero cai de ~90-95% para ~50-58% (a paisagem respira), com
+     scrim localizado atrás do texto para manter o contraste AA;
+   - UMA coreografia de abertura (logo -> título -> versículo -> botões)
+     e UM ritmo só no site inteiro: mesma curva, mesma escala de durações;
+   - profundidade em camadas (foto lenta, luz mais rápida, vinheta);
+   - linha do tempo também no celular;
+   - efeitos contínuos suspensos fora da tela (classe .zona-off);
+   - botão manual de movimento (classe .sem-movimento = página estática);
+   - dourado de texto aprofundado sobre fundos claros (contraste 50+).
+   Arquivo ADICIONAL: nenhuma regra do CSS original é alterada.
+   Tudo depende da classe "fx" no <html> (posta pelo cinema3.js).
+   Sem JavaScript, o site é idêntico ao original.
+   ========================================================================== */
+
+/* ---------- Tokens de ritmo (o "tempo" único da página) ---------- */
+:root{
+  --ease-cinema:cubic-bezier(.22,.61,.21,1);
+  --dur-reveal:.8s;
+  --dur-linha:1.15s;
+  --dourado-texto:#8a5c08;
+}
+
+/* ---------- Selo de demonstração (único texto novo da página) ---------- */
+.selo-demo{
+  position:fixed;right:14px;bottom:14px;z-index:90;
+  background:rgba(13,34,66,.93);color:#e9e2d0;
+  border:1px solid rgba(227,170,60,.65);border-radius:999px;
+  padding:7px 14px;font-size:.68rem;font-weight:700;
+  letter-spacing:.18em;text-transform:uppercase;
+  box-shadow:0 10px 24px rgba(13,34,66,.28);
+  pointer-events:none;
+}
+
+/* ---------- Botão manual de movimento (criado pelo cinema3.js) ---------- */
+.botao-movimento{
+  position:fixed;left:14px;bottom:14px;z-index:95;
+  display:inline-flex;align-items:center;gap:9px;
+  background:rgba(13,34,66,.93);color:#e9e2d0;
+  border:1px solid rgba(227,170,60,.65);border-radius:999px;
+  padding:8px 15px;font-family:inherit;font-size:.68rem;font-weight:700;
+  letter-spacing:.18em;text-transform:uppercase;cursor:pointer;
+  box-shadow:0 10px 24px rgba(13,34,66,.28);
+  transition:border-color .3s ease, background .3s ease;
+}
+.botao-movimento:hover{border-color:var(--dourado-claro)}
+.botao-movimento:focus-visible{outline:2px solid var(--dourado);outline-offset:3px}
+.botao-movimento .bm-ponto{
+  width:8px;height:8px;border-radius:50%;flex:0 0 auto;
+  background:var(--dourado-claro);box-shadow:0 0 9px rgba(227,170,60,.85);
+}
+.botao-movimento[aria-pressed="false"] .bm-ponto{background:#93a3bd;box-shadow:none}
+.botao-movimento .bm-estado{color:var(--dourado-claro)}
+.botao-movimento[aria-pressed="false"] .bm-estado{color:#93a3bd}
+
+/* Celular: o selo vira faixa no topo (no fluxo, some ao rolar e nunca
+   cobre os botões do hero); o botão de movimento fica mais compacto */
+@media (max-width:720px){
+  .selo-demo{
+    position:static;border-radius:0;border-left:none;border-right:none;border-top:none;
+    text-align:center;padding:8px 12px;box-shadow:none;
+  }
+  .botao-movimento{padding:6px 11px;font-size:.6rem;gap:7px}
+}
+
+/* ---------- Foco visível (acessibilidade) ---------- */
+a:focus-visible,.btn:focus-visible,nav a:focus-visible{
+  outline:2px solid var(--dourado);outline-offset:3px;border-radius:4px;
+}
+
+/* ==========================================================================
+   CONTRASTE 50+ — dourado de texto aprofundado sobre fundos claros
+   (só na camada fx; sobre fundos escuros o dourado original já passa)
+   ========================================================================== */
+html.fx .rotulo{color:var(--dourado-texto)}
+html.fx .palavra .rotulo{color:var(--dourado)}
+html.fx .hero .referencia{color:#7a5005}
+html.fx .selo-ano b{color:var(--dourado-texto)}
+html.fx .citacao small{color:var(--dourado-texto)}
+html.fx .oracao .ref{color:var(--dourado-texto)}
+html.fx .pc-rotulo{color:var(--dourado-texto)}
+html.fx .instagram-diario .horario b{color:var(--dourado-texto)}
+
+/* ==========================================================================
+   BARRA DE PROGRESSO DE LEITURA (fio dourado no topo)
+   ========================================================================== */
+.barra-progresso{
+  position:fixed;top:0;left:0;z-index:150;
+  width:100%;height:3px;pointer-events:none;
+  background:linear-gradient(90deg, var(--dourado), var(--dourado-claro));
+  box-shadow:0 1px 10px rgba(227,170,60,.45);
+  transform:scaleX(0);transform-origin:0 50%;
+}
+
+/* ==========================================================================
+   1) LOGO REVEAL — abertura curta (a coreografia do hero é do cinema3.js;
+   o overlay apenas vela e se dissolve sobre ela, em ~1s)
+   ========================================================================== */
+.reveal-abertura{
+  position:fixed;inset:0;z-index:200;
+  background:radial-gradient(ellipse 90% 70% at 50% 38%, #173a6e 0%, var(--azul-profundo) 55%, #081831 100%);
+  display:flex;align-items:center;justify-content:center;
+  opacity:1;transition:opacity .5s ease;cursor:pointer;
+}
+.reveal-abertura.saindo{opacity:0;pointer-events:none}
+.reveal-abertura .reveal-marca{position:relative;text-align:center;animation:reveal-sobe 1s var(--ease-cinema) both}
+.reveal-abertura .reveal-luz{
+  position:absolute;inset:-45% -35%;z-index:0;pointer-events:none;
+  background:radial-gradient(ellipse 55% 45% at 50% 46%, rgba(227,170,60,.34), rgba(227,170,60,0) 70%);
+  animation:reveal-luz 1.1s ease both;
+}
+.reveal-abertura img{position:relative;z-index:1;width:min(240px,56vw);margin:0 auto;filter:drop-shadow(0 0 26px rgba(227,170,60,.45))}
+.reveal-abertura .reveal-linha{
+  position:relative;z-index:1;width:120px;height:2px;margin:26px auto 0;
+  background:linear-gradient(90deg, rgba(227,170,60,0), var(--dourado-claro), rgba(227,170,60,0));
+  animation:reveal-linha .9s .15s ease both;
+}
+@keyframes reveal-sobe{0%{opacity:0;transform:scale(.94) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}
+@keyframes reveal-luz{0%{opacity:0;transform:scale(.75)}100%{opacity:1;transform:scale(1.12)}}
+@keyframes reveal-linha{0%{transform:scaleX(0);opacity:0}100%{transform:scaleX(1);opacity:1}}
+
+/* ==========================================================================
+   COREOGRAFIA DO HERO — estado inicial dos atores da abertura.
+   O cinema3.js adiciona .entra a cada um no seu tempo, a partir de um
+   relógio único: logotipo -> selo -> título -> versículo -> referência
+   -> botões, como um movimento só (mesma curva, durações irmãs).
+   ========================================================================== */
+html.fx .hero .coreo{
+  opacity:0;transform:translateY(18px);
+  transition:opacity .55s var(--ease-cinema), transform .62s var(--ease-cinema);
+}
+html.fx .hero .coreo.entra{opacity:1;transform:none}
+
+/* ==========================================================================
+   2-4) HERO — profundidade em camadas:
+   foto (lenta, Ken Burns) -> vinheta -> véu leve + scrim -> god rays
+   (mais rápidos) -> partículas -> luz do cursor -> texto.
+   O VÉU caiu de ~90-95% para ~50-58%: a paisagem respira. A legibilidade
+   vem do scrim radial localizado atrás da coluna de texto (~92% no
+   centro, dissolvendo nas bordas) e da fusão creme no rodapé do hero.
+   ========================================================================== */
+html.fx .hero{position:relative;overflow:hidden}
+.hero-midia,.hero-veu,.god-rays,.hero-particulas,.hero-luz{position:absolute;inset:0;pointer-events:none}
+.hero-midia{z-index:0;will-change:transform}
+.hero-foto{
+  position:absolute;inset:0;
+  background:url('assets/hero-amanhecer.jpg') center 30%/cover no-repeat;
+}
+html.fx .hero-foto{animation:kenburns 38s ease-in-out infinite alternate;will-change:transform}
+@keyframes kenburns{from{transform:scale(1)}to{transform:scale(1.08) translateY(-6px)}}
+.hero-midia::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse 118% 92% at 50% 42%, rgba(13,34,66,0) 58%, rgba(13,34,66,.17) 100%);
+}
+.hero-veu{
+  z-index:1;
+  background:
+    radial-gradient(ellipse 66% 58% at 50% 45%, rgba(247,243,234,.92) 0%, rgba(247,243,234,.74) 52%, rgba(247,243,234,.34) 76%, rgba(247,243,234,0) 90%),
+    linear-gradient(180deg, rgba(247,243,234,.50) 0%, rgba(247,243,234,.56) 52%, rgba(247,243,234,.72) 84%, rgba(247,243,234,.97) 100%),
+    radial-gradient(ellipse 85% 55% at 50% -5%, rgba(227,170,60,.20), rgba(227,170,60,0) 70%);
+}
+.god-rays{
+  z-index:2;overflow:hidden;mix-blend-mode:screen;opacity:.55;filter:blur(7px);
+  transform-origin:50% -10%;
+}
+html.fx .god-rays{animation:raios-deriva 16s ease-in-out infinite alternate}
+.god-rays i{
+  position:absolute;top:-12%;height:135%;display:block;
+  background:linear-gradient(180deg, rgba(255,216,130,.34), rgba(255,216,130,.07) 55%, rgba(255,216,130,0) 82%);
+  clip-path:polygon(43% 0, 57% 0, 100% 100%, 0 100%);
+}
+.god-rays i:nth-child(1){left:13%;width:96px;transform:rotate(11deg)}
+.god-rays i:nth-child(2){left:33%;width:64px;transform:rotate(6deg)}
+.god-rays i:nth-child(3){left:52%;width:120px;transform:rotate(2deg)}
+.god-rays i:nth-child(4){left:71%;width:70px;transform:rotate(-5deg)}
+.god-rays i:nth-child(5){left:85%;width:92px;transform:rotate(-10deg)}
+@keyframes raios-deriva{from{transform:rotate(-1.1deg) translateX(-6px)}to{transform:rotate(1.1deg) translateX(6px)}}
+.hero-particulas{z-index:3;width:100%;height:100%}
+.hero-luz{
+  z-index:3;opacity:0;transition:opacity .9s ease;
+  background:radial-gradient(360px circle at var(--cx,50%) var(--cy,38%), rgba(255,216,130,.20), rgba(255,216,130,0) 65%);
+}
+.hero-luz.ativa{opacity:1}
+html.fx .hero .container{position:relative;z-index:4}
+html.fx .hero h1{text-shadow:0 1px 22px rgba(247,243,234,.55)}
+html.fx .hero .versiculo{text-shadow:0 1px 16px rgba(247,243,234,.5)}
+
+/* ==========================================================================
+   5) SPLIT TEXT REVEAL + iluminação progressiva do versículo do dia.
+   Um ritmo só: mesma curva e escala de durações dos demais reveals.
+   No hero, as palavras obedecem à coreografia (passo mais curto).
+   ========================================================================== */
+html.fx .split .w{
+  display:inline-block;overflow:hidden;vertical-align:bottom;
+  padding:.14em .09em .16em 0;margin:-.14em -.09em -.16em 0;
+}
+html.fx .split .w-in{
+  display:inline-block;opacity:0;transform:translateY(70%);
+  transition:opacity .7s ease, transform var(--dur-reveal) var(--ease-cinema), color 1s ease, text-shadow 1s ease;
+  transition-delay:calc(var(--i, 0) * 50ms);
+}
+html.fx .hero .split .w-in{
+  transition:opacity .55s ease, transform .6s var(--ease-cinema), color 1s ease, text-shadow 1s ease;
+  transition-delay:calc(var(--i, 0) * 35ms);
+}
+html.fx .split.in-view .w-in{opacity:1;transform:none}
+html.fx #vd-texto .w-in.aceso{
+  color:#a8730f;
+  text-shadow:0 0 16px rgba(227,170,60,.30);
+}
+
+/* ==========================================================================
+   6) SCROLL REVEAL com stagger + desfoque (blur 6px -> 0).
+   A classe fx-item é removida pelo JS após a animação, devolvendo os
+   hovers originais dos cards.
+   ========================================================================== */
+html.fx .fx-item{
+  opacity:0;transform:translateY(16px);filter:blur(6px);
+  transition:opacity var(--dur-reveal) var(--ease-cinema), transform var(--dur-reveal) var(--ease-cinema), filter .95s ease;
+  transition-delay:calc(var(--d, 0) * 110ms);
+}
+html.fx .fx-item.fx-in{opacity:1;transform:none;filter:blur(0)}
+
+/* ==========================================================================
+   8) LINE DRAW — réguas existentes + divisores SVG entre seções
+   ========================================================================== */
+html.fx .regua.fx-linha{
+  transform:scaleX(0);opacity:0;transform-origin:center;
+  transition:transform var(--dur-linha) var(--ease-cinema) .1s, opacity .8s ease;
+}
+html.fx .regua.fx-linha.fx-in{transform:scaleX(1);opacity:1}
+.divisor{max-width:1060px;margin:0 auto;padding:6px 22px}
+.divisor svg{display:block;width:100%;height:24px;overflow:visible}
+.divisor path{fill:none;stroke:var(--dourado);stroke-width:1.6}
+.divisor .divisor-cruz{stroke:var(--vermelho)}
+html.fx .divisor path{
+  stroke-dasharray:100;stroke-dashoffset:100;
+  transition:stroke-dashoffset 1.4s var(--ease-cinema) .1s;
+}
+html.fx .divisor.fx-in path{stroke-dashoffset:0}
+
+/* ==========================================================================
+   9) LINHA DO TEMPO — seção #um-ano (decorativa, sem texto novo).
+   AGORA TAMBÉM NO CELULAR: abaixo de 900px o trilho continua visível,
+   encostado à esquerda, e a coluna de texto ganha respiro lateral —
+   nada some, nada transborda.
+   ========================================================================== */
+.sobre .container{position:relative}
+.linha-tempo{position:absolute;top:10px;bottom:10px;left:36px;width:2px;pointer-events:none}
+.linha-tempo .lt-trilho{position:absolute;inset:0;background:rgba(200,137,27,.16);border-radius:2px}
+.linha-tempo .lt-fluxo{
+  position:absolute;top:0;left:0;width:100%;height:0;
+  background:linear-gradient(180deg, var(--dourado-claro), var(--dourado));
+  border-radius:2px;box-shadow:0 0 12px rgba(227,170,60,.45);
+}
+.linha-tempo .lt-no{
+  position:absolute;left:50%;width:11px;height:11px;margin-left:-5.5px;
+  border-radius:50%;background:var(--creme);border:2px solid var(--dourado);
+  opacity:0;transform:scale(.4);transition:opacity .6s ease, transform .6s ease;
+}
+.linha-tempo .lt-no.fx-in{opacity:1;transform:scale(1)}
+@media (max-width:900px){
+  .linha-tempo{left:23px}
+  html.fx #um-ano .container{padding-left:54px}
+}
+
+/* ==========================================================================
+   AURORA DE LUZ (Palavra e Oração) + GOD RAYS suaves na Oração
+   ========================================================================== */
+html.fx .palavra,html.fx .oracao{position:relative;overflow:hidden}
+html.fx .palavra::before,html.fx .oracao::before{
+  content:"";position:absolute;inset:-25% -15%;z-index:0;pointer-events:none;
+  background:linear-gradient(112deg, rgba(227,170,60,0) 32%, rgba(227,170,60,.10) 46%, rgba(247,243,234,.07) 54%, rgba(227,170,60,0) 68%);
+  animation:aurora 30s ease-in-out infinite alternate;
+}
+html.fx .oracao::before{animation-duration:36s;opacity:.8}
+html.fx .palavra .container,html.fx .oracao .container{position:relative;z-index:1}
+@keyframes aurora{from{transform:translateX(-3.5%)}to{transform:translateX(3.5%)}}
+.rays-secao{
+  position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;
+  mix-blend-mode:screen;opacity:.20;filter:blur(9px);transform-origin:50% -10%;
+}
+html.fx .rays-secao{animation:raios-deriva 20s ease-in-out infinite alternate}
+.rays-secao i{
+  position:absolute;top:-12%;height:135%;display:block;
+  background:linear-gradient(180deg, rgba(255,216,130,.30), rgba(255,216,130,.05) 55%, rgba(255,216,130,0) 82%);
+  clip-path:polygon(43% 0, 57% 0, 100% 100%, 0 100%);
+}
+.rays-secao i:nth-child(1){left:16%;width:84px;transform:rotate(9deg)}
+.rays-secao i:nth-child(2){left:38%;width:58px;transform:rotate(5deg)}
+.rays-secao i:nth-child(3){left:57%;width:104px;transform:rotate(1deg)}
+.rays-secao i:nth-child(4){left:76%;width:64px;transform:rotate(-6deg)}
+.rays-secao i:nth-child(5){left:88%;width:80px;transform:rotate(-11deg)}
+
+/* ==========================================================================
+   SUSPENSÃO FORA DA TELA — o cinema3.js marca .zona-off nas seções fora
+   da viewport; as animações CSS contínuas dessa zona pausam aqui (as de
+   JS pausam no motor central, que deixa de desenhar a zona).
+   ========================================================================== */
+html.fx .zona-off .god-rays,
+html.fx .zona-off .rays-secao,
+html.fx .hero.zona-off .hero-foto,
+html.fx .palavra.zona-off::before,
+html.fx .oracao.zona-off::before,
+html.fx .vdia.zona-off::before,
+html.fx .proximo-culto.zona-off::before,
+html.fx .proximo-culto.zona-off::after{animation-play-state:paused}
+
+/* ==========================================================================
+   11) FLOATING NAVIGATION — glassmorphism ao rolar
+   ========================================================================== */
+header{transition:background .5s ease, border-color .5s ease}
+.header-in{transition:background .55s ease, box-shadow .55s ease, border-color .55s ease, border-radius .55s ease, padding .55s ease}
+html.fx header.vidro{
+  background:rgba(247,243,234,0);border-bottom-color:transparent;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+html.fx header.vidro .header-in{
+  background:rgba(255,253,248,.78);
+  -webkit-backdrop-filter:blur(16px) saturate(1.3);
+  backdrop-filter:blur(16px) saturate(1.3);
+  border:1px solid rgba(200,137,27,.35);border-radius:999px;
+  padding-left:22px;padding-right:22px;
+  box-shadow:0 16px 34px rgba(13,34,66,.15);
+}
+@media (max-width:720px){
+  html.fx header.vidro .header-in{border-radius:20px;padding-left:16px;padding-right:16px}
+}
+html.fx main section[id]{scroll-margin-top:104px}
+@media (max-width:720px){
+  html.fx main section[id]{scroll-margin-top:118px}
+}
+
+/* ==========================================================================
+   12) AMBIENT GLOW + borda de luz que percorre o próximo culto
+   ========================================================================== */
+.vdia{position:relative;overflow:hidden}
+html.fx .vdia::before{
+  content:"";position:absolute;left:50%;top:50%;z-index:0;
+  width:min(720px,92vw);height:320px;transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse 50% 50% at 50% 50%, rgba(227,170,60,.20), rgba(227,170,60,0) 70%);
+  filter:blur(10px);pointer-events:none;
+  animation:brilho-ambiente 8s ease-in-out infinite alternate;
+}
+.vdia .container{position:relative;z-index:1}
+.proximo-culto{isolation:isolate}
+html.fx .proximo-culto{position:relative}
+html.fx .proximo-culto::before{
+  content:"";position:absolute;inset:-16px;z-index:-1;border-radius:22px;
+  background:radial-gradient(ellipse 70% 90% at 50% 0%, rgba(227,170,60,.35), rgba(227,170,60,0) 70%);
+  filter:blur(16px);pointer-events:none;
+  animation:brilho-ambiente 7s ease-in-out infinite alternate;
+}
+@keyframes brilho-ambiente{from{opacity:.55}to{opacity:1}}
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+html.fx .proximo-culto::after{
+  content:"";position:absolute;inset:-2px;border-radius:16px;padding:2px;
+  background:conic-gradient(from var(--ang), rgba(227,170,60,0) 0deg, rgba(227,170,60,0) 232deg, rgba(255,222,140,.95) 298deg, rgba(227,170,60,0) 360deg);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  animation:borda-luz 11s linear infinite;pointer-events:none;
+}
+@keyframes borda-luz{to{--ang:360deg}}
+
+/* ==========================================================================
+   TILT SUTIL NOS CARDS (máx. 3°, só pointer fino) + brilho interno.
+   As variáveis --rx/--ry/--mx/--my são postas pelo motor central.
+   ========================================================================== */
+@media (hover:hover) and (pointer:fine){
+  html.fx .cartao:hover,
+  html.fx .culto:hover,
+  html.fx .oracao .cartao-oracao:hover{
+    transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)) translateY(-4px);
+  }
+  html.fx .palavra .cartao:hover{
+    background:
+      radial-gradient(280px circle at var(--mx,50%) var(--my,50%), rgba(227,170,60,.16), rgba(227,170,60,0) 65%),
+      rgba(255,255,255,.075);
+  }
+  html.fx .culto:hover{
+    background:
+      radial-gradient(280px circle at var(--mx,50%) var(--my,50%), rgba(200,137,27,.12), rgba(200,137,27,0) 65%),
+      var(--papel);
+  }
+  html.fx .culto.culto-destaque:hover{
+    background:
+      radial-gradient(280px circle at var(--mx,50%) var(--my,50%), rgba(227,170,60,.16), rgba(227,170,60,0) 65%),
+      var(--azul-profundo);
+  }
+  html.fx .oracao .cartao-oracao:hover{
+    background:
+      radial-gradient(300px circle at var(--mx,50%) var(--my,50%), rgba(227,170,60,.14), rgba(227,170,60,0) 65%),
+      var(--creme);
+  }
+}
+
+/* ==========================================================================
+   REVELAÇÃO DE IMAGENS por varredura (logo do rodapé) + PARALLAX extra
+   (variável --py via motor) + FADE de pouso das âncoras
+   ========================================================================== */
+html.fx .fx-img{
+  clip-path:inset(0 0 100% 0);
+  transition:clip-path 1.3s var(--ease-cinema) .15s;
+}
+html.fx .fx-img.fx-in{clip-path:inset(0 0 0% 0)}
+html.fx .verbo .marca{transform:translate3d(0,var(--py,0px),0)}
+html.fx .verbo h3{transform:translate3d(0,var(--py,0px),0)}
+html.fx footer .logo-rodape{transform:translate3d(0,var(--py,0px),0)}
+html.fx main section.pouso{animation:pouso-luz 1.5s ease}
+@keyframes pouso-luz{0%{filter:brightness(1.045)}100%{filter:brightness(1)}}
+
+/* ==========================================================================
+   13) MICROINTERAÇÕES — brilho que atravessa os botões no hover
+   ========================================================================== */
+html.fx .btn{position:relative;overflow:hidden}
+html.fx .btn::after{
+  content:"";position:absolute;top:0;left:0;width:55%;height:100%;
+  background:linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.30) 50%, rgba(255,255,255,0) 100%);
+  transform:translateX(-190%) skewX(-18deg);
+  transition:transform .8s ease;pointer-events:none;
+}
+html.fx .btn:hover::after{transform:translateX(280%) skewX(-18deg)}
+
+/* ==========================================================================
+   SEM MOVIMENTO (botão manual desligado OU reduced-motion do sistema):
+   a página fica ESTÁTICA E COMPLETA — some toda a decoração animada e o
+   hero volta a ser exatamente o do site original (foto + véu original).
+   ========================================================================== */
+html.sem-movimento .reveal-abertura,
+html.sem-movimento .hero-midia,
+html.sem-movimento .hero-veu,
+html.sem-movimento .god-rays,
+html.sem-movimento .hero-particulas,
+html.sem-movimento .hero-luz,
+html.sem-movimento .rays-secao,
+html.sem-movimento .barra-progresso,
+html.sem-movimento .divisor,
+html.sem-movimento .linha-tempo{display:none !important}
+html.sem-movimento .hero h1,
+html.sem-movimento .hero .versiculo{text-shadow:none}
+html.sem-movimento .split .w-in{opacity:1 !important;transform:none !important;transition:none !important}
+html.sem-movimento .fx-item{opacity:1 !important;transform:none !important;filter:none !important;transition:none !important}
+html.sem-movimento .regua.fx-linha{transform:none;opacity:1;transition:none}
+html.sem-movimento .fx-img{clip-path:none;transition:none}
+html.sem-movimento .verbo .marca,
+html.sem-movimento .verbo h3,
+html.sem-movimento footer .logo-rodape{transform:none}
+html.sem-movimento .proximo-culto::before,
+html.sem-movimento .proximo-culto::after,
+html.sem-movimento .vdia::before{display:none !important}
+html.sem-movimento *,
+html.sem-movimento *::before,
+html.sem-movimento *::after{animation-play-state:paused !important}
+
+/* ==========================================================================
+   REDUCED MOTION do sistema — mesma trava, salvo se o visitante ligou o
+   movimento manualmente pelo botão (classe .movimento-manual).
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce){
+  html:not(.movimento-manual) .reveal-abertura,
+  html:not(.movimento-manual) .hero-midia,
+  html:not(.movimento-manual) .hero-veu,
+  html:not(.movimento-manual) .god-rays,
+  html:not(.movimento-manual) .hero-particulas,
+  html:not(.movimento-manual) .hero-luz,
+  html:not(.movimento-manual) .rays-secao,
+  html:not(.movimento-manual) .barra-progresso,
+  html:not(.movimento-manual) .divisor,
+  html:not(.movimento-manual) .linha-tempo{display:none !important}
+  html:not(.movimento-manual) .split .w-in{opacity:1;transform:none;transition:none;color:inherit;text-shadow:none}
+  html:not(.movimento-manual) .fx-item{opacity:1;transform:none;filter:none;transition:none}
+  html:not(.movimento-manual) .regua.fx-linha{transform:none;opacity:1;transition:none}
+  html:not(.movimento-manual) .fx-img{clip-path:none;transition:none}
+  html:not(.movimento-manual) .hero .coreo{opacity:1;transform:none;transition:none}
+}
