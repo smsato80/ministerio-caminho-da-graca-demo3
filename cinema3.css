@@ -36,14 +36,19 @@
   pointer-events:none;
 }
 
-/* ---------- Botão manual de movimento (criado pelo cinema3.js) ---------- */
+/* ---------- Botão manual de movimento (criado pelo cinema3.js) ----------
+   Homologação: área de toque de 48px de altura (alvo >= 44px), rótulo
+   em 14px e contraste AA sobre qualquer fundo (azul profundo a 93%
+   sobre o creme rende ~#16305a; texto creme e dourado-claro passam
+   de 7:1 — medido na homologação). */
 .botao-movimento{
   position:fixed;left:14px;bottom:14px;z-index:95;
   display:inline-flex;align-items:center;gap:9px;
+  min-height:48px;min-width:48px;touch-action:manipulation;
   background:rgba(13,34,66,.93);color:#e9e2d0;
   border:1px solid rgba(227,170,60,.65);border-radius:999px;
-  padding:8px 15px;font-family:inherit;font-size:.68rem;font-weight:700;
-  letter-spacing:.18em;text-transform:uppercase;cursor:pointer;
+  padding:12px 18px;font-family:inherit;font-size:.875rem;font-weight:700;
+  letter-spacing:.12em;text-transform:uppercase;cursor:pointer;
   box-shadow:0 10px 24px rgba(13,34,66,.28);
   transition:border-color .3s ease, background .3s ease;
 }
@@ -58,13 +63,13 @@
 .botao-movimento[aria-pressed="false"] .bm-estado{color:#93a3bd}
 
 /* Celular: o selo vira faixa no topo (no fluxo, some ao rolar e nunca
-   cobre os botões do hero); o botão de movimento fica mais compacto */
+   cobre os botões do hero); o botão de movimento MANTÉM o tamanho
+   cheio (48px de altura, rótulo de 14px) — homologação de acessibilidade */
 @media (max-width:720px){
   .selo-demo{
     position:static;border-radius:0;border-left:none;border-right:none;border-top:none;
     text-align:center;padding:8px 12px;box-shadow:none;
   }
-  .botao-movimento{padding:6px 11px;font-size:.6rem;gap:7px}
 }
 
 /* ---------- Foco visível (acessibilidade) ---------- */
@@ -97,30 +102,36 @@ html.fx .instagram-diario .horario b{color:var(--dourado-texto)}
 }
 
 /* ==========================================================================
-   1) LOGO REVEAL — abertura curta (a coreografia do hero é do cinema3.js;
-   o overlay apenas vela e se dissolve sobre ela, em ~1s)
+   1) LOGO REVEAL — abertura CONTEMPLATIVA de ~3,5s (ordem do Minoru na
+   homologação, revertendo a meta de abertura curta): o logotipo surge
+   devagar (1,7s), a iluminação dourada CRESCE ao redor dele (2,35s) e
+   a linha inferior se expande suave (1,9s, a partir de 0,45s); segue
+   um momento de contemplação do logo completo e, aos ~2,35s, o véu
+   azul se DISSOLVE em 1s (sem corte seco) enquanto o hero nasce por
+   baixo (coreografia no cinema3.js). Pulável, 1x por sessão.
    ========================================================================== */
 .reveal-abertura{
   position:fixed;inset:0;z-index:200;
   background:radial-gradient(ellipse 90% 70% at 50% 38%, #173a6e 0%, var(--azul-profundo) 55%, #081831 100%);
   display:flex;align-items:center;justify-content:center;
-  opacity:1;transition:opacity .5s ease;cursor:pointer;
+  opacity:1;transition:opacity 1s ease;cursor:pointer;
 }
 .reveal-abertura.saindo{opacity:0;pointer-events:none}
-.reveal-abertura .reveal-marca{position:relative;text-align:center;animation:reveal-sobe 1s var(--ease-cinema) both}
+.reveal-abertura .reveal-marca{position:relative;text-align:center;animation:reveal-sobe 1.7s var(--ease-cinema) both}
 .reveal-abertura .reveal-luz{
   position:absolute;inset:-45% -35%;z-index:0;pointer-events:none;
   background:radial-gradient(ellipse 55% 45% at 50% 46%, rgba(227,170,60,.34), rgba(227,170,60,0) 70%);
-  animation:reveal-luz 1.1s ease both;
+  animation:reveal-luz 2.35s ease both;
 }
-.reveal-abertura img{position:relative;z-index:1;width:min(240px,56vw);margin:0 auto;filter:drop-shadow(0 0 26px rgba(227,170,60,.45))}
+.reveal-abertura img{position:relative;z-index:1;width:min(240px,56vw);margin:0 auto;animation:reveal-brilho 2.35s ease both}
 .reveal-abertura .reveal-linha{
   position:relative;z-index:1;width:120px;height:2px;margin:26px auto 0;
   background:linear-gradient(90deg, rgba(227,170,60,0), var(--dourado-claro), rgba(227,170,60,0));
-  animation:reveal-linha .9s .15s ease both;
+  animation:reveal-linha 1.9s .45s ease both;
 }
 @keyframes reveal-sobe{0%{opacity:0;transform:scale(.94) translateY(10px)}100%{opacity:1;transform:scale(1) translateY(0)}}
 @keyframes reveal-luz{0%{opacity:0;transform:scale(.75)}100%{opacity:1;transform:scale(1.12)}}
+@keyframes reveal-brilho{0%{filter:drop-shadow(0 0 6px rgba(227,170,60,.10))}100%{filter:drop-shadow(0 0 30px rgba(227,170,60,.55))}}
 @keyframes reveal-linha{0%{transform:scaleX(0);opacity:0}100%{transform:scaleX(1);opacity:1}}
 
 /* ==========================================================================
@@ -444,6 +455,10 @@ html.sem-movimento .divisor,
 html.sem-movimento .linha-tempo{display:none !important}
 html.sem-movimento .hero h1,
 html.sem-movimento .hero .versiculo{text-shadow:none}
+/* Homologação: os atores da coreografia do hero (.coreo) também têm
+   estado final forçado — desligar no meio da abertura revela tudo na
+   hora, sem depender de o relógio da coreografia terminar. */
+html.sem-movimento .hero .coreo{opacity:1 !important;transform:none !important;transition:none !important}
 html.sem-movimento .split .w-in{opacity:1 !important;transform:none !important;transition:none !important}
 html.sem-movimento .fx-item{opacity:1 !important;transform:none !important;filter:none !important;transition:none !important}
 html.sem-movimento .regua.fx-linha{transform:none;opacity:1;transition:none}
@@ -478,4 +493,66 @@ html.sem-movimento *::after{animation-play-state:paused !important}
   html:not(.movimento-manual) .regua.fx-linha{transform:none;opacity:1;transition:none}
   html:not(.movimento-manual) .fx-img{clip-path:none;transition:none}
   html:not(.movimento-manual) .hero .coreo{opacity:1;transform:none;transition:none}
+}
+
+/* ==========================================================================
+   ASSENTADO — a abertura foi pulada (clique/toque no overlay) ou o
+   movimento foi desligado no meio dela: as transições dos atores do
+   hero morrem e o estado final aparece IMEDIATAMENTE (o cinema3.js
+   executa os passos pendentes na mesma hora; aqui só se mata a
+   transição para não haver meio-termo visível).
+   ========================================================================== */
+html.fx.assentado .hero .coreo,
+html.fx.assentado .hero .split .w-in,
+html.fx.assentado .reveal-abertura{transition:none !important}
+
+/* ==========================================================================
+   REDUCED MOTION DO SISTEMA + MOVIMENTO LIGADO MANUALMENTE:
+   a folha original do site zera TODAS as transições/animações com
+   `* { transition:none !important; animation:none !important }` dentro
+   do @media de reduced-motion. Quando o visitante liga o movimento
+   pelo botão (classe .movimento-manual), a CAMADA restaura as suas
+   próprias animações e transições com especificidade maior — só as
+   da camada: as do site original seguem a regra do sistema, que é a
+   postura de acessibilidade do próprio site e não cabe à camada
+   revogar.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce){
+  html.movimento-manual .reveal-abertura{transition:opacity 1s ease !important}
+  html.movimento-manual .reveal-abertura .reveal-marca{animation:reveal-sobe 1.7s var(--ease-cinema) both !important}
+  html.movimento-manual .reveal-abertura .reveal-luz{animation:reveal-luz 2.35s ease both !important}
+  html.movimento-manual .reveal-abertura img{animation:reveal-brilho 2.35s ease both !important}
+  html.movimento-manual .reveal-abertura .reveal-linha{animation:reveal-linha 1.9s .45s ease both !important}
+  html.movimento-manual .hero .coreo{transition:opacity .55s var(--ease-cinema), transform .62s var(--ease-cinema) !important}
+  html.movimento-manual .hero-foto{animation:kenburns 38s ease-in-out infinite alternate !important}
+  html.movimento-manual .god-rays{animation:raios-deriva 16s ease-in-out infinite alternate !important}
+  html.movimento-manual .rays-secao{animation:raios-deriva 20s ease-in-out infinite alternate !important}
+  html.movimento-manual .palavra::before,
+  html.movimento-manual .oracao::before{animation:aurora 30s ease-in-out infinite alternate !important}
+  html.movimento-manual .oracao::before{animation-duration:36s !important}
+  html.movimento-manual .vdia::before{animation:brilho-ambiente 8s ease-in-out infinite alternate !important}
+  html.movimento-manual .proximo-culto::before{animation:brilho-ambiente 7s ease-in-out infinite alternate !important}
+  html.movimento-manual .proximo-culto::after{animation:borda-luz 11s linear infinite !important}
+  html.movimento-manual main section.pouso{animation:pouso-luz 1.5s ease !important}
+  html.movimento-manual .split .w-in{
+    transition:opacity .7s ease, transform var(--dur-reveal) var(--ease-cinema), color 1s ease, text-shadow 1s ease !important;
+    transition-delay:calc(var(--i, 0) * 50ms) !important;
+  }
+  html.movimento-manual .hero .split .w-in{
+    transition:opacity .55s ease, transform .6s var(--ease-cinema), color 1s ease, text-shadow 1s ease !important;
+    transition-delay:calc(var(--i, 0) * 35ms) !important;
+  }
+  html.movimento-manual .fx-item{
+    transition:opacity var(--dur-reveal) var(--ease-cinema), transform var(--dur-reveal) var(--ease-cinema), filter .95s ease !important;
+    transition-delay:calc(var(--d, 0) * 110ms) !important;
+  }
+  html.movimento-manual .regua.fx-linha{transition:transform var(--dur-linha) var(--ease-cinema) .1s, opacity .8s ease !important}
+  html.movimento-manual .divisor path{transition:stroke-dashoffset 1.4s var(--ease-cinema) .1s !important}
+  html.movimento-manual .fx-img{transition:clip-path 1.3s var(--ease-cinema) .15s !important}
+  html.movimento-manual .linha-tempo .lt-no{transition:opacity .6s ease, transform .6s ease !important}
+  html.movimento-manual .btn::after{transition:transform .8s ease !important}
+  html.movimento-manual .hero-luz{transition:opacity .9s ease !important}
+  html.movimento-manual header{transition:background .5s ease, border-color .5s ease !important}
+  html.movimento-manual .header-in{transition:background .55s ease, box-shadow .55s ease, border-color .55s ease, border-radius .55s ease, padding .55s ease !important}
+  html.movimento-manual .botao-movimento{transition:border-color .3s ease, background .3s ease !important}
 }

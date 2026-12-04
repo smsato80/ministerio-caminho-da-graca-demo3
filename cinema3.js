@@ -2,68 +2,136 @@
    Ministério Caminho da Graça — VERSÃO DE DEMONSTRAÇÃO 3
    Camada cinematográfica v3 (cinema3.js) — JavaScript nativo, sem libs.
    --------------------------------------------------------------------------
-   O que muda em relação à v2 é a ARQUITETURA do movimento:
+   Arquitetura do movimento:
    - UM ÚNICO laço de animação central alimenta partículas, luz do
      cursor, parallax, progresso de leitura, linha do tempo, tilt e a
-     coreografia de abertura (na v2 eram quatro laços separados);
+     coreografia de abertura;
    - a abertura é UMA coreografia só: logotipo -> selo -> título ->
-     versículo -> referência -> botões, disparados de um relógio único,
-     assentando em ~1,76s;
+     versículo -> referência -> botões, disparados de um relógio único;
    - zonas fora da tela suspendem seus efeitos (classe .zona-off +
      tarefas do motor que deixam de rodar);
-   - botão manual liga/desliga as animações contínuas, com a escolha
-     guardada (localStorage) e prefers-reduced-motion como padrão
-     inicial desligado.
    - Nenhum texto do site é alterado: o split text apenas envolve as
      palavras existentes em spans, com aria-label no elemento pai.
+
+   ESTADO DE MOVIMENTO — precedência (homologação final):
+   1) a escolha manual salva (localStorage "mcg3-movimento" = on/off)
+      vence o sistema;
+   2) sem escolha salva, vale o prefers-reduced-motion do sistema;
+   3) mudança do sistema com a página aberta só tem efeito quando NÃO
+      há escolha manual salva (nunca briga com a escolha do visitante);
+   4) clicar no botão alterna o estado; se o novo estado coincide com
+      o que o sistema imporia sozinho, a escolha salva é APAGADA e o
+      sistema volta a valer — senão, a escolha é salva;
+   5) as classes do <html> são função pura do estado, em qualquer
+      caminho (carga, clique, mudança do sistema):
+        .sem-movimento    <=> movimento desligado;
+        .movimento-manual <=> movimento ligado APESAR de o sistema
+                              pedir redução (é o que autoriza a camada
+                              a contornar o bloco @media no CSS).
+
+   INSTRUMENTAÇÃO REAL: window.__MOTOR3 é alimentado pelo próprio
+   motor a cada quadro (loops ativos, quadros, fps médio, partículas
+   ativas, tarefas registradas com estado ao vivo, zonas, movimento).
+   window.__cinema3 é um alias legado do mesmo objeto vivo.
    ========================================================================== */
 (function(){
   "use strict";
 
   var root = document.documentElement;
   var CHAVE_MOVIMENTO = "mcg3-movimento";
-  var reduzSO = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  var guardado = null;
-  try { guardado = localStorage.getItem(CHAVE_MOVIMENTO); } catch(e) {}
+
+  /* ---------------- Estado de movimento ---------------- */
+  var mqReduz = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var reduzSO = !!(mqReduz && mqReduz.matches);
+  var guardado = null; /* "on" | "off" | null (sem escolha salva) */
+  try {
+    var g0 = localStorage.getItem(CHAVE_MOVIMENTO);
+    if (g0 === "on" || g0 === "off") { guardado = g0; }
+  } catch(e) {}
   var ligado = guardado ? (guardado === "on") : !reduzSO;
+  var origem = guardado ? "manual" : (reduzSO ? "sistema" : "padrao");
 
   root.classList.add("fx");
-  if (!ligado) { root.classList.add("sem-movimento"); }
 
-  /* Diagnóstico discreto (usado pela validação headless) */
-  var diag = {
-    versao: 3, loopsRaf: 1, quadrosParticulas: 0, aberturaMs: null,
-    particulas: { poeira: 0, bokeh: 0 }
+  /* ---------------- Instrumentação (window.__MOTOR3) ---------------- */
+  var tarefas = [];
+  var zonasEstado = { hero: true, palavra: false, oracao: false, vdia: false, proximoCulto: false };
+  var MOTOR = {
+    versao: 3,
+    loopsAtivos: 0,
+    quadros: 0,
+    fpsMedio: 0,
+    quadrosParticulas: 0,
+    particulasAtivas: 0,
+    particulas: { poeira: 0, bokeh: 0 },
+    aberturaMs: null,
+    zonas: zonasEstado,
+    movimento: { ligado: ligado, origem: origem, reduzSO: reduzSO, escolhaSalva: guardado },
+    estado: function(){
+      return {
+        versao: 3,
+        loopsAtivos: MOTOR.loopsAtivos,
+        quadros: MOTOR.quadros,
+        fpsMedio: Math.round(MOTOR.fpsMedio * 10) / 10,
+        quadrosParticulas: MOTOR.quadrosParticulas,
+        particulasAtivas: MOTOR.particulasAtivas,
+        particulas: { poeira: MOTOR.particulas.poeira, bokeh: MOTOR.particulas.bokeh },
+        aberturaMs: MOTOR.aberturaMs,
+        tarefas: tarefas.map(function(t){
+          return { nome: t.nome, ativa: !!t.ativa(), continua: !!t.continua };
+        }),
+        zonas: {
+          hero: zonasEstado.hero, palavra: zonasEstado.palavra,
+          oracao: zonasEstado.oracao, vdia: zonasEstado.vdia,
+          proximoCulto: zonasEstado.proximoCulto
+        },
+        movimento: { ligado: ligado, origem: origem, reduzSO: reduzSO, escolhaSalva: guardado }
+      };
+    }
   };
-  window.__cinema3 = diag;
+  window.__MOTOR3 = MOTOR;
+  window.__cinema3 = MOTOR; /* alias legado: o mesmo objeto vivo */
 
   /* ====================================================================
      MOTOR CENTRAL — um só laço, um só relógio.
-     Cada efeito contínuo é uma "tarefa" { ativa(), continua, passo() }.
-     O laço só agenda o próximo quadro se alguma tarefa contínua estiver
-     ativa; eventos (scroll, ponteiro) apenas marcam trabalho e acordam
-     o motor. Aba oculta = motor parado.
+     Cada efeito contínuo é uma "tarefa" { nome, ativa(), continua,
+     passo() }. O laço só agenda o próximo quadro se alguma tarefa
+     contínua estiver ativa; eventos (scroll, ponteiro) apenas marcam
+     trabalho e acordam o motor. Aba oculta = motor parado.
      ==================================================================== */
-  var tarefas = [];
   var rafId = null, ultimoTs = 0;
   function agendar(){
     if (rafId === null && ligado && !document.hidden) {
       rafId = requestAnimationFrame(laco);
+      MOTOR.loopsAtivos = 1;
     }
   }
   function laco(ts){
     rafId = null;
     var dt = ultimoTs ? Math.min(100, ts - ultimoTs) : 16;
     ultimoTs = ts;
-    var continua = false;
+    MOTOR.quadros++;
+    if (dt > 0) {
+      var fInst = 1000 / dt;
+      MOTOR.fpsMedio = MOTOR.fpsMedio ? (MOTOR.fpsMedio * 0.92 + fInst * 0.08) : fInst;
+    }
+    var continua = false, particulasRodou = false;
     for (var i = 0; i < tarefas.length; i++) {
       var t = tarefas[i];
-      if (t.ativa()) { t.passo(ts, dt); if (t.continua) { continua = true; } }
+      if (t.ativa()) {
+        t.passo(ts, dt);
+        if (t.nome === "particulas") { particulasRodou = true; }
+        if (t.continua) { continua = true; }
+      }
     }
+    if (!particulasRodou) { MOTOR.particulasAtivas = 0; }
     if (continua) { agendar(); }
+    if (rafId === null) { MOTOR.loopsAtivos = 0; }
   }
   function pararMotor(){
     if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+    MOTOR.loopsAtivos = 0;
+    MOTOR.particulasAtivas = 0;
   }
   document.addEventListener("visibilitychange", function(){
     if (document.hidden) { pararMotor(); } else { agendar(); }
@@ -71,7 +139,8 @@
 
   /* ====================================================================
      BOTÃO MANUAL DE MOVIMENTO — sempre presente (é ele que permite
-     ligar de volta). Estado visível, aria-pressed, escolha persistida.
+     ligar de volta). Estado visível, aria-pressed, escolha persistida
+     ou apagada conforme a regra 4 da precedência.
      ==================================================================== */
   var botao = document.createElement("button");
   botao.type = "button";
@@ -86,20 +155,93 @@
       ligado ? "Desativar animações contínuas" : "Ativar animações contínuas");
     bmEstado.textContent = ligado ? "ligado" : "desligado";
   }
-  atualizaBotao();
-  botao.addEventListener("click", function(){
-    ligado = !ligado;
-    try { localStorage.setItem(CHAVE_MOVIMENTO, ligado ? "on" : "off"); } catch(e) {}
+  function aplicarEstado(){
+    root.classList.toggle("sem-movimento", !ligado);
+    root.classList.toggle("movimento-manual", ligado && reduzSO);
+    MOTOR.movimento.ligado = ligado;
+    MOTOR.movimento.origem = origem;
+    MOTOR.movimento.reduzSO = reduzSO;
+    MOTOR.movimento.escolhaSalva = guardado;
+    atualizaBotao();
+  }
+  var assentarAbertura = null; /* registrado por montar() */
+  /* FIXAR O ESTADO FINAL: uma transição JÁ EM VOO não é cancelada só
+     por trocar classes (o Chrome a deixa terminar no mesmo valor-alvo
+     — medido na homologação: restava um deslize de ~260ms). O remédio
+     provado em sonda: pinos inline (transition:none + valores finais)
+     com reflow forçado, removidos ~90ms depois — tempo bastante para
+     cancelar qualquer transição em voo, sem deixar estilo residual
+     (o hover do logo e os reveals futuros voltam ao CSS normal). */
+  var pinTimer = null;
+  function fixarEstadoFinal(){
+    var alvos = document.querySelectorAll(
+      ".hero .logo, .selo-ano, .hero .referencia, .hero .acoes, " +
+      ".split .w-in, .fx-item, .fx-img, .regua, .divisor path");
+    alvos.forEach(function(el){
+      el.style.transition = "none";
+      el.style.opacity = "1";
+      el.style.transform = "none";
+      el.style.filter = "none";
+      if (el.classList && el.classList.contains("fx-img")) { el.style.clipPath = "inset(0 0 0% 0)"; }
+      if (el.tagName === "path") { el.style.strokeDashoffset = "0"; }
+    });
+    void document.body.offsetWidth; /* reflow: comita o cancelamento */
+    if (pinTimer) { clearTimeout(pinTimer); }
+    pinTimer = setTimeout(function(){
+      alvos.forEach(function(el){
+        el.style.removeProperty("transition");
+        el.style.removeProperty("opacity");
+        el.style.removeProperty("transform");
+        el.style.removeProperty("filter");
+        el.style.removeProperty("clip-path");
+        el.style.removeProperty("stroke-dashoffset");
+      });
+    }, 90);
+  }
+  function definirLigado(novo, novaOrigem){
+    ligado = novo;
+    origem = novaOrigem;
     if (ligado) {
-      root.classList.add("movimento-manual");
-      root.classList.remove("sem-movimento");
+      root.classList.remove("assentado");
       iniciar();
     } else {
-      root.classList.add("sem-movimento");
+      /* Desligar (inclusive no meio da abertura) assenta TUDO na hora:
+         executa os passos pendentes da coreografia, remove o overlay
+         e só então para o motor — nada fica invisível nem transitório. */
+      if (assentarAbertura) { try { assentarAbertura(); } catch(e) {} }
       pararMotor();
     }
-    atualizaBotao();
+    aplicarEstado();
+  }
+  botao.addEventListener("click", function(){
+    var alvo = !ligado;
+    var impostoPeloSistema = !reduzSO;
+    if (alvo === impostoPeloSistema) {
+      /* O novo estado é o mesmo que o sistema imporia: a escolha é
+         apagada e o sistema volta a valer (inclusive mudanças futuras). */
+      guardado = null;
+      try { localStorage.removeItem(CHAVE_MOVIMENTO); } catch(e) {}
+      definirLigado(alvo, reduzSO ? "sistema" : "padrao");
+    } else {
+      guardado = alvo ? "on" : "off";
+      try { localStorage.setItem(CHAVE_MOVIMENTO, guardado); } catch(e) {}
+      definirLigado(alvo, "manual");
+    }
   });
+  function aoMudarSistema(e){
+    reduzSO = !!e.matches;
+    if (guardado === null) {
+      definirLigado(!reduzSO, reduzSO ? "sistema" : "padrao");
+    } else {
+      /* Escolha manual salva vence: só as classes são recalculadas
+         (.movimento-manual depende de reduzSO), o estado não muda. */
+      aplicarEstado();
+    }
+  }
+  if (mqReduz) {
+    if (mqReduz.addEventListener) { mqReduz.addEventListener("change", aoMudarSistema); }
+    else if (mqReduz.addListener) { mqReduz.addListener(aoMudarSistema); }
+  }
 
   /* ==================================================================== */
   var iniciado = false;
@@ -108,6 +250,7 @@
     iniciado = true;
     montar();
   }
+  aplicarEstado();
   if (ligado) { iniciar(); }
 
   function montar(){
@@ -164,9 +307,14 @@
     observar(splitsRolagem, "in-view", .35);
 
     /* ---------------- Logo reveal + COREOGRAFIA da abertura ----------------
-       Um relógio só (t0). O overlay vela e se dissolve ENQUANTO a
-       coreografia do hero corre por baixo: quando o véu some, o hero já
-       está nascendo. Último ator assenta em ~1,76s. */
+       Um relógio só (t0). Abertura CONTEMPLATIVA de ~3,5s (ordem do
+       Minoru durante a homologação, revertendo a meta anterior de
+       abertura curta): o logotipo surge devagar no overlay azul, com
+       a luz dourada crescendo e a linha se expandindo; um momento de
+       contemplação do logo completo; então o véu se DISSOLVE devagar
+       (sem corte seco) enquanto a coreografia do hero — logotipo ->
+       selo -> título -> versículo -> referência -> botões — assenta
+       junto do fim da dissolução, na mesma curva de sempre. */
     var overlay = null;
     try {
       var jaViu = false;
@@ -192,36 +340,52 @@
     var passos = [];
     function passo(ms, fn){ passos.push({ t: ms, fn: fn, feito: false }); }
     if (overlay) {
-      passo(450, function(){ overlay.classList.add("saindo"); });
-      passo(1040, function(){
+      /* O véu começa a se dissolver aos 2,35s (transição de 1s no CSS:
+         some por completo perto de 3,35s) e é removido aos 3,4s. */
+      passo(2350, function(){ overlay.classList.add("saindo"); });
+      passo(3400, function(){
         if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
         try { sessionStorage.setItem("mcg-reveal", "1"); } catch(e) {}
       });
-      var pular = function(){
-        passos.forEach(function(p){
-          if (p.t <= 1040 && !p.feito) { p.feito = true; p.fn(); }
-        });
-      };
-      overlay.addEventListener("click", pular);
-      overlay.addEventListener("touchstart", pular, {passive:true});
     }
-    passo(300, function(){ if (heroLogo) { heroLogo.classList.add("entra"); } });
-    passo(430, function(){ if (seloAno) { seloAno.classList.add("entra"); } });
-    passo(520, function(){ if (heroTitulo) { heroTitulo.classList.add("in-view"); } });
-    passo(720, function(){ if (heroVerso) { heroVerso.classList.add("in-view"); } });
-    passo(940, function(){ if (heroRef) { heroRef.classList.add("entra"); } });
-    passo(1000, function(){
+    /* O hero nasce DURANTE a dissolução, na ordem de sempre. */
+    passo(2200, function(){ if (heroLogo) { heroLogo.classList.add("entra"); } });
+    passo(2350, function(){ if (seloAno) { seloAno.classList.add("entra"); } });
+    passo(2500, function(){ if (heroTitulo) { heroTitulo.classList.add("in-view"); } });
+    passo(2650, function(){ if (heroVerso) { heroVerso.classList.add("in-view"); } });
+    passo(2850, function(){ if (heroRef) { heroRef.classList.add("entra"); } });
+    passo(2900, function(){
       if (heroAcoes) { heroAcoes.classList.add("entra"); }
-      setTimeout(function(){ diag.aberturaMs = Math.round(performance.now() - t0); }, 640);
+      setTimeout(function(){
+        if (MOTOR.aberturaMs === null) { MOTOR.aberturaMs = Math.round(performance.now() - t0); }
+      }, 600);
     });
-    passo(2100, function(){
+    passo(4000, function(){
       atores.forEach(function(el){ if (el) { el.classList.remove("coreo", "entra"); } });
     });
+    /* ASSENTAR A ABERTURA: executa já todos os passos pendentes (na
+       ordem), remove o overlay e mata as transições dos atores
+       (classe .assentado) — o conteúdo aparece em estado final, sem
+       espera e sem meio-termo. Usado pelo skip (clique/toque no
+       overlay) e pelo desligar do botão durante a abertura. */
+    assentarAbertura = function(){
+      root.classList.add("assentado");
+      passos.forEach(function(p){
+        if (!p.feito) { p.feito = true; try { p.fn(); } catch(e) {} }
+      });
+      if (overlay && overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+      if (MOTOR.aberturaMs === null) { MOTOR.aberturaMs = Math.round(performance.now() - t0); }
+      fixarEstadoFinal();
+    };
+    if (overlay) {
+      overlay.addEventListener("click", assentarAbertura);
+      overlay.addEventListener("touchstart", assentarAbertura, {passive:true});
+    }
     /* Rede de segurança: nada fica preso se algo falhar */
     setTimeout(function(){
       passos.forEach(function(p){ if (!p.feito) { p.feito = true; try { p.fn(); } catch(e) {} } });
       if (overlay && overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
-    }, 3400);
+    }, 5200);
     tarefas.push({
       nome: "coreografia",
       ativa: function(){
@@ -311,8 +475,8 @@
       if (!ctx) { return; }
       var N_POEIRA = MOBILE ? 18 : 50;
       var N_BOKEH  = MOBILE ? 6  : 20;
-      diag.particulas.poeira = N_POEIRA;
-      diag.particulas.bokeh = N_BOKEH;
+      MOTOR.particulas.poeira = N_POEIRA;
+      MOTOR.particulas.bokeh = N_BOKEH;
       var sprite = document.createElement("canvas");
       sprite.width = sprite.height = 64;
       var sctx = sprite.getContext("2d");
@@ -385,7 +549,8 @@
           ctx.fillStyle = "rgba(227,170,60," + (p.a * cintila).toFixed(3) + ")";
           ctx.fill();
         }
-        diag.quadrosParticulas++;
+        MOTOR.quadrosParticulas++;
+        MOTOR.particulasAtivas = part.poeira.length + part.bokeh.length;
       }
     });
 
@@ -399,16 +564,26 @@
       secaoOracao.insertBefore(raysOracao, secaoOracao.firstChild);
     }
 
-    /* ---------------- Iluminação progressiva do versículo do dia ---------------- */
+    /* ---------------- Iluminação progressiva do versículo do dia ----------------
+       Se o movimento for desligado no caminho, a iluminação assenta de
+       uma vez (estado final estático), sem continuar o relógio. */
     var vdTexto = document.getElementById("vd-texto");
     var secaoVd = document.querySelector(".vdia");
     if (vdTexto && secaoVd) {
       var palavrasVd = Array.prototype.slice.call(vdTexto.querySelectorAll(".w-in"));
       if (palavrasVd.length) {
+        var acenderTodas = function(){
+          palavrasVd.forEach(function(sp){ sp.classList.add("aceso"); });
+        };
         var iluminar = function(){
+          if (!ligado) { acenderTodas(); return; }
           setTimeout(function(){
+            if (!ligado) { acenderTodas(); return; }
             palavrasVd.forEach(function(sp, idx){
-              setTimeout(function(){ sp.classList.add("aceso"); }, idx * 130);
+              setTimeout(function(){
+                if (!ligado) { acenderTodas(); return; }
+                sp.classList.add("aceso");
+              }, idx * 130);
             });
           }, 1000);
         };
@@ -606,23 +781,25 @@
     }
 
     /* ---------------- Zonas: suspensão fora da tela ---------------- */
-    function observarZona(el, aoMudar){
+    function observarZona(el, chave, aoMudar){
       if (!el || !temIO) { return; }
       new IntersectionObserver(function(entradas){
-        aoMudar(entradas[0].isIntersecting);
+        var v = entradas[0].isIntersecting;
+        if (chave) { zonasEstado[chave] = v; }
+        aoMudar(v);
       }, {threshold: 0}).observe(el);
     }
-    observarZona(hero, function(v){
+    observarZona(hero, "hero", function(v){
       heroVisivel = v;
       if (hero) { hero.classList.toggle("zona-off", !v); }
       if (v) { agendar(); }
     });
-    [".palavra", ".oracao", ".vdia"].forEach(function(sel){
-      var s = document.querySelector(sel);
-      observarZona(s, function(v){ s.classList.toggle("zona-off", !v); });
+    [[".palavra", "palavra"], [".oracao", "oracao"], [".vdia", "vdia"]].forEach(function(par){
+      var s = document.querySelector(par[0]);
+      observarZona(s, par[1], function(v){ s.classList.toggle("zona-off", !v); });
     });
     var pcCard = document.querySelector(".proximo-culto");
-    observarZona(pcCard, function(v){ pcCard.classList.toggle("zona-off", !v); });
+    observarZona(pcCard, "proximoCulto", function(v){ pcCard.classList.toggle("zona-off", !v); });
 
     /* ---------------- Rolagem: UMA tarefa no motor central ---------------- */
     var cabecalho = document.querySelector("header");
